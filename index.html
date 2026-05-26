@@ -1,0 +1,197 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Budget App</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+<div class="container">
+  <h1>💰 Budget App</h1>
+
+  <div id="alert-box" class="alert"></div>
+
+  <div class="input-row">
+    <!-- Budget Card -->
+    <div class="card">
+      <h3>Budget</h3>
+      <input type="number" id="budget-input" placeholder="Enter Total Amount" min="0"/>
+      <button class="btn" onclick="setBudget()">Set Budget</button>
+    </div>
+
+    <!-- Expense Card -->
+    <div class="card">
+      <h3>Expenses</h3>
+      <input type="text" id="expense-name" placeholder="Expense Name" />
+      <input type="number" id="expense-amount" placeholder="Amount" min="0"/>
+      <button class="btn" onclick="addExpense()">Check Amount</button>
+    </div>
+  </div>
+
+  <!-- Summary -->
+  <div class="summary">
+    <div class="summary-item">
+      <p>Total Budget</p>
+      <span id="total-budget">0</span>
+    </div>
+    <div class="summary-item">
+      <p>Expenses</p>
+      <span id="total-expenses">0</span>
+    </div>
+    <div class="summary-item">
+      <p>Balance</p>
+      <span id="balance">0</span>
+    </div>
+  </div>
+
+  <!-- Expense List -->
+  <div class="expense-list-card">
+    <h3>Expense List</h3>
+    <ul id="expense-list">
+      <li class="empty-msg">No expenses added yet.</li>
+    </ul>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <h3>Edit Expense</h3>
+    <input type="text" id="edit-name" placeholder="Expense Name"/>
+    <input type="number" id="edit-amount" placeholder="Amount" min="0"/>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn" onclick="saveEdit()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let totalBudget = 0;
+  let expenses = [];
+  let editIndex = null;
+
+  function showAlert(msg, type) {
+    const box = document.getElementById('alert-box');
+    box.textContent = msg;
+    box.className = `alert ${type}`;
+    box.style.display = 'block';
+    setTimeout(() => { box.style.display = 'none'; }, 3000);
+  }
+
+  function setBudget() {
+    const val = parseFloat(document.getElementById('budget-input').value);
+    if (isNaN(val) || val <= 0) {
+      showAlert('Please enter a valid budget amount.', 'error');
+      return;
+    }
+    totalBudget = val;
+    updateSummary();
+    document.getElementById('budget-input').value = '';
+    showAlert(`Budget set to ${totalBudget}!`, 'success');
+  }
+
+  function addExpense() {
+    if (totalBudget === 0) {
+      showAlert('Please set a budget first.', 'error');
+      return;
+    }
+    const name = document.getElementById('expense-name').value.trim();
+    const amount = parseFloat(document.getElementById('expense-amount').value);
+
+    if (!name) { showAlert('Please enter an expense name.', 'error'); return; }
+    if (isNaN(amount) || amount <= 0) { showAlert('Please enter a valid amount.', 'error'); return; }
+
+    const currentTotal = expenses.reduce((s, e) => s + e.amount, 0);
+    if (currentTotal + amount > totalBudget) {
+      showAlert('Expense exceeds your remaining budget!', 'warning');
+      return;
+    }
+
+    expenses.push({ name, amount });
+    document.getElementById('expense-name').value = '';
+    document.getElementById('expense-amount').value = '';
+    renderExpenses();
+    updateSummary();
+    showAlert(`"${name}" added successfully!`, 'success');
+  }
+
+  function deleteExpense(i) {
+    if (confirm(`Delete "${expenses[i].name}"?`)) {
+      expenses.splice(i, 1);
+      renderExpenses();
+      updateSummary();
+    }
+  }
+
+  function openEdit(i) {
+    editIndex = i;
+    document.getElementById('edit-name').value = expenses[i].name;
+    document.getElementById('edit-amount').value = expenses[i].amount;
+    document.getElementById('modal-overlay').classList.add('active');
+  }
+
+  function closeModal() {
+    editIndex = null;
+    document.getElementById('modal-overlay').classList.remove('active');
+  }
+
+  function saveEdit() {
+    const name = document.getElementById('edit-name').value.trim();
+    const amount = parseFloat(document.getElementById('edit-amount').value);
+
+    if (!name) { showAlert('Name cannot be empty.', 'error'); return; }
+    if (isNaN(amount) || amount <= 0) { showAlert('Enter a valid amount.', 'error'); return; }
+
+    const otherTotal = expenses.reduce((s, e, i) => i !== editIndex ? s + e.amount : s, 0);
+    if (otherTotal + amount > totalBudget) {
+      showAlert('Updated amount exceeds budget!', 'warning');
+      return;
+    }
+
+    expenses[editIndex] = { name, amount };
+    closeModal();
+    renderExpenses();
+    updateSummary();
+    showAlert('Expense updated!', 'success');
+  }
+
+  function renderExpenses() {
+    const list = document.getElementById('expense-list');
+    if (expenses.length === 0) {
+      list.innerHTML = '<li class="empty-msg">No expenses added yet.</li>';
+      return;
+    }
+    list.innerHTML = expenses.map((e, i) => `
+      <li>
+        <div class="expense-bar"></div>
+        <span class="expense-name">${e.name}</span>
+        <span class="expense-amount">${e.amount.toLocaleString()}</span>
+        <button class="icon-btn" onclick="openEdit(${i})" title="Edit">
+          <i class="fa-solid fa-pen-to-square"></i>
+        </button>
+        <button class="icon-btn" onclick="deleteExpense(${i})" title="Delete">
+          <i class="fa-solid fa-trash"></i>
+        </button>
+      </li>
+    `).join('');
+  }
+
+  function updateSummary() {
+    const totalExp = expenses.reduce((s, e) => s + e.amount, 0);
+    const balance = totalBudget - totalExp;
+    document.getElementById('total-budget').textContent = totalBudget.toLocaleString();
+    document.getElementById('total-expenses').textContent = totalExp.toLocaleString();
+    document.getElementById('balance').textContent = balance.toLocaleString();
+  }
+
+  // Close modal on overlay click
+  document.getElementById('modal-overlay').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+</script>
+</body>
+</html>
